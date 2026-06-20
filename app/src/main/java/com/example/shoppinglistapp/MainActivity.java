@@ -1,0 +1,154 @@
+package com.example.shoppinglistapp;
+
+import android.content.Intent;
+import android.os.Bundle;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.widget.EditText;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+
+import com.google.android.material.floatingactionbutton.FloatingActionButton;
+import com.google.gson.Gson;
+import com.google.gson.reflect.TypeToken;
+
+import java.lang.reflect.Type;
+import java.util.ArrayList;
+import java.util.List;
+
+public class MainActivity extends AppCompatActivity implements ProductAdapter.OnItemClickListener {
+
+    private RecyclerView recyclerView;
+    private ProductAdapter adapter;
+    private List<Product> productList;
+    private TextView tvEmpty;
+    private Gson gson;
+    private String currentScannedBarcode = "";
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_main);
+
+        gson = new Gson();
+        productList = loadProducts();
+
+        recyclerView = findViewById(R.id.recyclerView);
+        tvEmpty = findViewById(R.id.tvEmpty);
+        recyclerView.setLayoutManager(new LinearLayoutManager(this));
+        adapter = new ProductAdapter(productList, this);
+        recyclerView.setAdapter(adapter);
+
+        updateEmptyView();
+
+        FloatingActionButton fabAdd = findViewById(R.id.fabAdd);
+        fabAdd.setOnClickListener(v -> showAddOptionsDialog());
+    }
+
+    private void updateEmptyView() {
+        tvEmpty.setVisibility(productList.isEmpty() ? View.VISIBLE : View.GONE);
+        recyclerView.setVisibility(productList.isEmpty() ? View.GONE : View.VISIBLE);
+    }
+
+    // Запуск сканера
+    private final ActivityResultLauncher<Intent> scannerLauncher = registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(),
+            result -> {
+                if (result.getResultCode() == RESULT_OK && result.getData() != null) {
+                    String barcode = result.getData().getStringExtra(ScannerActivity.EXTRA_BARCODE);
+                    currentScannedBarcode = barcode;
+                    showNameInputDialog(barcode);
+                }
+            });
+
+    private void showAddOptionsDialog() {
+        String[] options = {"📷 Сканировать штрихкод", "✏️ Добавить вручную"};
+        new AlertDialog.Builder(this)
+                .setTitle("Добавить продукт")
+                .setItems(options, (dialog, which) -> {
+                    if (which == 0) {
+                        scannerLauncher.launch(new Intent(MainActivity.this, ScannerActivity.class));
+                    } else {
+                        currentScannedBarcode = "Без штрихкода";
+                        showNameInputDialog(null);
+                    }
+                })
+                .show();
+    }
+
+    private void showNameInputDialog(String barcode) {
+        View dialogView = LayoutInflater.from(this).inflate(R.layout.dialog_add_product, null);
+        final EditText etName = dialogView.findViewById(R.id.etName);
+        final TextView tvBarcodeInfo = dialogView.findViewById(R.id.tvBarcodeInfo);
+
+        if (barcode != null && !barcode.isEmpty()) {
+            tvBarcodeInfo.setText("Штрихкод: " + barcode);
+            tvBarcodeInfo.setVisibility(View.VISIBLE);
+        }
+
+        new AlertDialog.Builder(this)
+                .setTitle("Новый продукт")
+                .setView(dialogView)
+                .setPositiveButton("Добавить", (dialog, which) -> {
+                    String name = etName.getText().toString().trim();
+                    if (!name.isEmpty()) {
+                        productList.add(new Product(name, currentScannedBarcode));
+                        adapter.notifyItemInserted(productList.size() - 1);
+                        saveProducts();
+                        updateEmptyView();
+                    } else {
+                        Toast.makeText(this, "Название не может быть пустым", Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton("Отмена", null)
+                .show();
+    }
+
+    // --- Сохранение/загрузка ---
+    private void saveProducts() {
+        String json = gson.toJson(productList);
+        getSharedPreferences("ShoppingList", MODE_PRIVATE)
+                .edit()
+                .putString("products", json)
+                .apply();
+    }
+
+    private List<Product> loadProducts() {
+        String json = getSharedPreferences("ShoppingList", MODE_PRIVATE)
+                .getString("products", null);
+        if (json != null) {
+            Type type = new TypeToken<ArrayList<Product>>() {}.getType();
+            return gson.fromJson(json, type);
+        }
+        return new ArrayList<>();
+    }
+
+    // --- Обработка кликов ---
+    @Override
+    public void onDeleteClick(int position) {
+        new AlertDialog.Builder(this)
+                .setTitle("Удалить?")
+                .setMessage("Удалить \"" + productList.get(position).name + "\"?")
+                .setPositiveButton("Да", (d, w) -> {
+                    productList.remove(position);
+                    adapter.notifyItemRemoved(position);
+                    saveProducts();
+                    updateEmptyView();
+                })
+                .setNegativeButton("Нет", null)
+                .show();
+    }
+
+    @Override
+    public void onCheckChanged(int position, boolean isChecked) {
+        productList.get(position).isChecked = isChecked;
+        saveProducts();
+    }
+}
