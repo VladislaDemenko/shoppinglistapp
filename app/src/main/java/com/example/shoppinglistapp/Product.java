@@ -6,7 +6,6 @@ public class Product {
     public boolean isChecked;
 
     public Product() {
-        // Пустой конструктор нужен для Gson
     }
 
     public Product(String name, String barcode) {

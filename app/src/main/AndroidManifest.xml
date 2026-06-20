@@ -28,11 +28,11 @@
 
         <activity
             android:name=".ScannerActivity"
-            android:theme="@style/Theme.AppCompat.NoActionBar" />
+            android:theme="@style/Theme.ShoppingListApp.Scanner" />
 
         <activity
             android:name=".ReceiptScannerActivity"
-            android:theme="@style/Theme.MaterialComponents.DayNight.NoActionBar" />
+            android:theme="@style/Theme.ShoppingListApp.Scanner" />
 
     </application>
 

@@ -70,7 +70,6 @@ public class ReceiptScannerActivity extends AppCompatActivity {
     }
 
     private void processReceiptQR(String qrCode) {
-        // Просто парсим QR-код и показываем что получилось
         Map<String, String> params = ReceiptParser.parseQRCode(qrCode);
 
         String sum = params.get("s");

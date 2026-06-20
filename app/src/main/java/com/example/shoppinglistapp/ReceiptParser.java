@@ -53,10 +53,6 @@ public class ReceiptParser {
             this.sum = "0";
         }
     }
-
-    /**
-     * Парсит QR-код чека и извлекает параметры
-     */
     public static Map<String, String> parseQRCode(String qrContent) {
         Map<String, String> params = new HashMap<>();
 
@@ -83,9 +79,6 @@ public class ReceiptParser {
         return params;
     }
 
-    /**
-     * Получает список товаров из чека
-     */
     public static ReceiptData getReceiptProducts(Map<String, String> params) {
         ReceiptData receipt = new ReceiptData();
 
@@ -103,7 +96,6 @@ public class ReceiptParser {
         receipt.fiscalSign = fp;
         receipt.operationType = n;
 
-        // Проверяем обязательные параметры
         if (fn == null || i == null || fp == null) {
             Log.e(TAG, "Недостаточно данных в QR-коде");
             return receipt;
@@ -122,17 +114,11 @@ public class ReceiptParser {
         return receipt;
     }
 
-    /**
-     * Делает запрос к API для получения данных чека
-     */
     private static String fetchReceiptData(String fn, String i, String fp, String t, String s) {
         OkHttpClient client = new OkHttpClient.Builder()
                 .connectTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
                 .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
                 .build();
-
-        // Формируем URL для запроса
-        // Используем публичный API (может требовать регистрации)
         String url = "https://proverkacheka.com/api/v1/check/get?" +
                 "fn=" + fn +
                 "&i=" + i +
@@ -162,9 +148,6 @@ public class ReceiptParser {
         return null;
     }
 
-    /**
-     * Парсит JSON ответ от API
-     */
     private static void parseReceiptJson(String json, ReceiptData receipt) {
         try {
             JsonObject root = JsonParser.parseString(json).getAsJsonObject();
@@ -219,9 +202,6 @@ public class ReceiptParser {
         return "";
     }
 
-    /**
-     * Создает заглушку с общей суммой чека (если API не доступен)
-     */
     public static ReceiptData createFallbackReceipt(Map<String, String> params) {
         ReceiptData receipt = new ReceiptData();
         receipt.sum = params.get("s");

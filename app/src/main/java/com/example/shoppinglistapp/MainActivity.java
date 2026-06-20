@@ -28,11 +28,10 @@ public class MainActivity extends AppCompatActivity implements ProductAdapter.On
     private RecyclerView recyclerView;
     private ProductAdapter adapter;
     private List<Product> productList;
-    private TextView tvEmpty;
+    private View emptyView;
     private Gson gson;
     private String currentScannedBarcode = "";
 
-    // Лаунчер для сканирования обычного штрихкода товара
     private final ActivityResultLauncher<Intent> scannerLauncher = registerForActivityResult(
             new ActivityResultContracts.StartActivityForResult(),
             result -> {
@@ -43,7 +42,6 @@ public class MainActivity extends AppCompatActivity implements ProductAdapter.On
                 }
             });
 
-    // Лаунчер для сканирования QR-кода чека
     private final ActivityResultLauncher<Intent> receiptLauncher = registerForActivityResult(
             new ActivityResultContracts.StartActivityForResult(),
             result -> {
@@ -54,18 +52,14 @@ public class MainActivity extends AppCompatActivity implements ProductAdapter.On
                             .getStringArrayListExtra(ReceiptScannerActivity.EXTRA_PRICES);
 
                     if (names != null && !names.isEmpty()) {
-                        // Добавляем все товары из чека
                         for (int i = 0; i < names.size(); i++) {
                             String price = (prices != null && i < prices.size())
                                     ? prices.get(i) : "0.00";
                             productList.add(new Product(names.get(i), "Чек: " + price));
                         }
-
-                        // Обновляем список целиком, так как добавилось много элементов
                         adapter.notifyDataSetChanged();
                         saveProducts();
                         updateEmptyView();
-
                         Toast.makeText(this,
                                 "Добавлено товаров из чека: " + names.size(),
                                 Toast.LENGTH_SHORT).show();
@@ -82,7 +76,7 @@ public class MainActivity extends AppCompatActivity implements ProductAdapter.On
         productList = loadProducts();
 
         recyclerView = findViewById(R.id.recyclerView);
-        tvEmpty = findViewById(R.id.tvEmpty);
+        emptyView = findViewById(R.id.emptyView);
 
         recyclerView.setLayoutManager(new LinearLayoutManager(this));
         adapter = new ProductAdapter(productList, this);
@@ -96,32 +90,29 @@ public class MainActivity extends AppCompatActivity implements ProductAdapter.On
 
     private void updateEmptyView() {
         if (productList.isEmpty()) {
-            tvEmpty.setVisibility(View.VISIBLE);
+            emptyView.setVisibility(View.VISIBLE);
             recyclerView.setVisibility(View.GONE);
         } else {
-            tvEmpty.setVisibility(View.GONE);
+            emptyView.setVisibility(View.GONE);
             recyclerView.setVisibility(View.VISIBLE);
         }
     }
 
     private void showAddOptionsDialog() {
         String[] options = {
-                "📷 Сканировать штрихкод товара",
-                "🧾 Сканировать QR-код чека",
-                "✏️ Добавить вручную"
+                "Сканировать штрихкод товара",
+                "Сканировать QR-код чека",
+                "✏Добавить вручную"
         };
 
         new AlertDialog.Builder(this)
                 .setTitle("Добавить продукт")
                 .setItems(options, (dialog, which) -> {
                     if (which == 0) {
-                        // Сканирование штрихкода товара
                         scannerLauncher.launch(new Intent(MainActivity.this, ScannerActivity.class));
                     } else if (which == 1) {
-                        // Сканирование QR-кода чека
                         receiptLauncher.launch(new Intent(MainActivity.this, ReceiptScannerActivity.class));
                     } else {
-                        // Ручной ввод
                         currentScannedBarcode = "Без штрихкода";
                         showNameInputDialog(null);
                     }
@@ -157,7 +148,6 @@ public class MainActivity extends AppCompatActivity implements ProductAdapter.On
                 .show();
     }
 
-    // --- Сохранение и загрузка данных ---
     private void saveProducts() {
         String json = gson.toJson(productList);
         getSharedPreferences("ShoppingList", MODE_PRIVATE)
@@ -176,7 +166,6 @@ public class MainActivity extends AppCompatActivity implements ProductAdapter.On
         return new ArrayList<>();
     }
 
-    // --- Обработка кликов в списке (из интерфейса OnItemClickListener) ---
     @Override
     public void onDeleteClick(int position) {
         new AlertDialog.Builder(this)

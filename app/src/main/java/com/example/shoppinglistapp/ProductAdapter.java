@@ -44,13 +44,16 @@ public class ProductAdapter extends RecyclerView.Adapter<ProductAdapter.ViewHold
         holder.tvBarcode.setText("Штрихкод: " + product.barcode);
         holder.checkBox.setChecked(product.isChecked);
 
-        // Перечёркивание купленных
         if (product.isChecked) {
             holder.tvName.setPaintFlags(holder.tvName.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG);
-            holder.tvName.setTextColor(0xFF999999);
+            holder.tvName.setTextColor(0x80FFFFFF);
+            holder.tvBarcode.setTextColor(0x60FFFFFF);
+            holder.itemView.setAlpha(0.6f);
         } else {
             holder.tvName.setPaintFlags(holder.tvName.getPaintFlags() & (~Paint.STRIKE_THRU_TEXT_FLAG));
-            holder.tvName.setTextColor(0xFF000000);
+            holder.tvName.setTextColor(0xFFFFFFFF);
+            holder.tvBarcode.setTextColor(0xE0FFFFFF);
+            holder.itemView.setAlpha(1.0f);
         }
 
         holder.checkBox.setOnCheckedChangeListener((buttonView, isChecked) -> {
