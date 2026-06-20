@@ -32,6 +32,47 @@ public class MainActivity extends AppCompatActivity implements ProductAdapter.On
     private Gson gson;
     private String currentScannedBarcode = "";
 
+    // Лаунчер для сканирования обычного штрихкода товара
+    private final ActivityResultLauncher<Intent> scannerLauncher = registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(),
+            result -> {
+                if (result.getResultCode() == RESULT_OK && result.getData() != null) {
+                    String barcode = result.getData().getStringExtra(ScannerActivity.EXTRA_BARCODE);
+                    currentScannedBarcode = barcode;
+                    showNameInputDialog(barcode);
+                }
+            });
+
+    // Лаунчер для сканирования QR-кода чека
+    private final ActivityResultLauncher<Intent> receiptLauncher = registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(),
+            result -> {
+                if (result.getResultCode() == RESULT_OK && result.getData() != null) {
+                    ArrayList<String> names = result.getData()
+                            .getStringArrayListExtra(ReceiptScannerActivity.EXTRA_PRODUCTS);
+                    ArrayList<String> prices = result.getData()
+                            .getStringArrayListExtra(ReceiptScannerActivity.EXTRA_PRICES);
+
+                    if (names != null && !names.isEmpty()) {
+                        // Добавляем все товары из чека
+                        for (int i = 0; i < names.size(); i++) {
+                            String price = (prices != null && i < prices.size())
+                                    ? prices.get(i) : "0.00";
+                            productList.add(new Product(names.get(i), "Чек: " + price));
+                        }
+
+                        // Обновляем список целиком, так как добавилось много элементов
+                        adapter.notifyDataSetChanged();
+                        saveProducts();
+                        updateEmptyView();
+
+                        Toast.makeText(this,
+                                "Добавлено товаров из чека: " + names.size(),
+                                Toast.LENGTH_SHORT).show();
+                    }
+                }
+            });
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -42,6 +83,7 @@ public class MainActivity extends AppCompatActivity implements ProductAdapter.On
 
         recyclerView = findViewById(R.id.recyclerView);
         tvEmpty = findViewById(R.id.tvEmpty);
+
         recyclerView.setLayoutManager(new LinearLayoutManager(this));
         adapter = new ProductAdapter(productList, this);
         recyclerView.setAdapter(adapter);
@@ -53,29 +95,33 @@ public class MainActivity extends AppCompatActivity implements ProductAdapter.On
     }
 
     private void updateEmptyView() {
-        tvEmpty.setVisibility(productList.isEmpty() ? View.VISIBLE : View.GONE);
-        recyclerView.setVisibility(productList.isEmpty() ? View.GONE : View.VISIBLE);
+        if (productList.isEmpty()) {
+            tvEmpty.setVisibility(View.VISIBLE);
+            recyclerView.setVisibility(View.GONE);
+        } else {
+            tvEmpty.setVisibility(View.GONE);
+            recyclerView.setVisibility(View.VISIBLE);
+        }
     }
 
-    // Запуск сканера
-    private final ActivityResultLauncher<Intent> scannerLauncher = registerForActivityResult(
-            new ActivityResultContracts.StartActivityForResult(),
-            result -> {
-                if (result.getResultCode() == RESULT_OK && result.getData() != null) {
-                    String barcode = result.getData().getStringExtra(ScannerActivity.EXTRA_BARCODE);
-                    currentScannedBarcode = barcode;
-                    showNameInputDialog(barcode);
-                }
-            });
-
     private void showAddOptionsDialog() {
-        String[] options = {"📷 Сканировать штрихкод", "✏️ Добавить вручную"};
+        String[] options = {
+                "📷 Сканировать штрихкод товара",
+                "🧾 Сканировать QR-код чека",
+                "✏️ Добавить вручную"
+        };
+
         new AlertDialog.Builder(this)
                 .setTitle("Добавить продукт")
                 .setItems(options, (dialog, which) -> {
                     if (which == 0) {
+                        // Сканирование штрихкода товара
                         scannerLauncher.launch(new Intent(MainActivity.this, ScannerActivity.class));
+                    } else if (which == 1) {
+                        // Сканирование QR-кода чека
+                        receiptLauncher.launch(new Intent(MainActivity.this, ReceiptScannerActivity.class));
                     } else {
+                        // Ручной ввод
                         currentScannedBarcode = "Без штрихкода";
                         showNameInputDialog(null);
                     }
@@ -111,7 +157,7 @@ public class MainActivity extends AppCompatActivity implements ProductAdapter.On
                 .show();
     }
 
-    // --- Сохранение/загрузка ---
+    // --- Сохранение и загрузка данных ---
     private void saveProducts() {
         String json = gson.toJson(productList);
         getSharedPreferences("ShoppingList", MODE_PRIVATE)
@@ -130,7 +176,7 @@ public class MainActivity extends AppCompatActivity implements ProductAdapter.On
         return new ArrayList<>();
     }
 
-    // --- Обработка кликов ---
+    // --- Обработка кликов в списке (из интерфейса OnItemClickListener) ---
     @Override
     public void onDeleteClick(int position) {
         new AlertDialog.Builder(this)
