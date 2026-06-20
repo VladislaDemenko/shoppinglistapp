@@ -35,7 +35,7 @@ public class ScannerActivity extends AppCompatActivity {
     private PreviewView previewView;
     private AtomicBoolean isProcessed = new AtomicBoolean(false);
 
-    public static final String EXTRA_BARCODE = "BARCODE_RESULT"; 
+    public static final String EXTRA_BARCODE = "BARCODE_RESULT";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
